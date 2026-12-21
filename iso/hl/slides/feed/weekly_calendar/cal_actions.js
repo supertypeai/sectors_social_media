@@ -15,8 +15,10 @@ rows.forEach((r, i) => {
   glyph(g, KIND[r.kind], M + 3.5, y + 12, 3.3, "var(--acc)");
   type(g, M + 11, y + 14, r.kind.toUpperCase(), "caps", { fill: "var(--acc)", size: 5.4 });
   tickerChip(g, M, y + 32, r.sym, r.logo, { size: 11 });
-  if (r.line) type(g, 128, y + 30, r.line, "num", { size: 15, weight: 300, fill: TONE.hi });
-  type(g, 128, y + 42, r.note, "label", { fill: TONE.muted, size: 7 });
+  // the terms column runs from x=128 to the margin: step the size down so a long value never leaves the slide
+  const COL = W - M - 128;
+  if (r.line) type(g, 128, y + 30, r.line, "num", { size: Math.min(15, COL / (String(r.line).length * 0.52)), weight: 300, fill: TONE.hi });
+  type(g, 128, y + 42, r.note, "label", { fill: TONE.muted, size: Math.min(7, COL / (String(r.note).length * 0.5)) });
 });
 mk("line", { x1: M, y1: TOP + rows.length * RH, x2: W - M, y2: TOP + rows.length * RH, class: "lo thin" }, svg);
 grain();

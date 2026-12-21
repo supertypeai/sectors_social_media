@@ -18,6 +18,7 @@ import tempfile
 import urllib.request
 from collections import defaultdict
 from datetime import date, datetime, timedelta
+from math import gcd
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -133,11 +134,28 @@ def _day(d):
     return f"{d.day} {d:%b}"
 
 
-def _ratio(a, b):
-    def n(x):
-        x = float(x)
-        return f"{x:,.0f}" if x == int(x) else f"{x:g}"
-    return f"{n(a)}:{n(b)}"
+def _num(x):
+    """1 decimal under 10, whole number above; never a trailing .0."""
+    s = f"{x:,.1f}" if x < 10 else f"{x:,.0f}"
+    return s[:-2] if s.endswith(".0") else s
+
+
+def _rights_terms(old, new):
+    """IDX states a rights ratio as old shares : new shares, often as raw share counts (GIAA: 1,000,000,000 :
+    242,434,000). Say it as 'Buy N new shares for every M you own' with small numbers: exact when the reduced
+    ratio is small, otherwise per 100 (one lot), per 10, or per 1, rounded."""
+    old, new = float(old or 0), float(new or 0)
+    if old <= 0 or new <= 0:
+        return None
+    if old == int(old) and new == int(new):
+        g = gcd(int(old), int(new))
+        a, b = int(old) // g, int(new) // g
+        if a <= 20 and b <= 20:
+            return f"Buy {b} new share{'s' if b > 1 else ''} for every {a} you own"
+    r = new / old
+    per = 100 if r < 1 else 10 if r < 10 else 1
+    n = _num(r * per)
+    return f"Buy {n} new share{'' if n == '1' else 's'} for every {per} you own"
 
 
 def build_carousel(start, end):
@@ -186,9 +204,11 @@ def build_carousel(start, end):
     acts = []
     for r in detail["rights"]:
         sym = r["symbol"].split(".")[0]
+        terms = _rights_terms(r.get("old_ratio"), r.get("new_ratio"))
+        price = f"Rp {float(r['price']):,.0f} a new share" if r.get("price") else ""
         acts.append({"sym": sym, "logo": _logo(sym), "kind": "Rights issue",
-                     "line": f"{_ratio(r['old_ratio'], r['new_ratio'])} at Rp {float(r['price']):,.0f}" if r.get("price") else _ratio(r["old_ratio"], r["new_ratio"]),
-                     "note": "Holders get the right to buy new shares"})
+                     "line": price or terms or "",
+                     "note": (terms if price else None) or "Holders get the right to buy new shares"})
     for r in detail["split"]:
         sym = r["symbol"].split(".")[0]
         acts.append({"sym": sym, "logo": _logo(sym), "kind": "Stock split", "line": f"1 share becomes {float(r['split_ratio']):g}" if r.get("split_ratio") else "",
